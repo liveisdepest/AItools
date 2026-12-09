@@ -1,34 +1,70 @@
 /**
- * 极简的内存限流（按天计数）
+ * 极简内存限流
  *
- * 用于控制智能体调用次数，防止模型额度被刷。
- * 单进程内存足够；以后多实例部署再换 Redis。
+ * 单进程内存足够；多实例部署时应换成 Redis。
+ * 支持两种窗口：
+ *   - consumeWindow：固定窗口（登录、注册、AI 突发调用）
+ *   - consumeDaily：按自然日计数（智能体每日额度）
  */
 const buckets = new Map()
+const MAX_BUCKETS = 20000
 
-function today () {
-  return new Date().toISOString().slice(0, 10)
-}
-
-function consume (key, limit) {
-  const day = today()
-  const bucketKey = `${key}|${day}`
-  const used = (buckets.get(bucketKey) || 0) + 1
-  buckets.set(bucketKey, used)
-
-  // 简单清理：表太大时把非今天的键删掉
-  if (buckets.size > 10000) {
-    for (const existing of buckets.keys()) {
-      if (!existing.endsWith(day)) buckets.delete(existing)
+function cleanup (now) {
+  for (const [key, bucket] of buckets) {
+    if (bucket.resetAt <= now) buckets.delete(key)
+  }
+  // 还没过期但数量过多时，按插入顺序淘汰最旧的
+  if (buckets.size > MAX_BUCKETS) {
+    let overflow = buckets.size - MAX_BUCKETS
+    for (const key of buckets.keys()) {
+      if (overflow <= 0) break
+      buckets.delete(key)
+      overflow -= 1
     }
   }
+}
+
+function hit (key, limit, windowMs) {
+  const now = Date.now()
+  let bucket = buckets.get(key)
+
+  if (!bucket || bucket.resetAt <= now) {
+    bucket = { count: 0, resetAt: now + windowMs }
+    buckets.set(key, bucket)
+  }
+
+  bucket.count += 1
+  if (buckets.size > MAX_BUCKETS) cleanup(now)
 
   return {
-    allowed: used <= limit,
-    used,
+    allowed: bucket.count <= limit,
+    used: bucket.count,
     limit,
-    remaining: Math.max(0, limit - used),
+    remaining: Math.max(0, limit - bucket.count),
+    retryAfter: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)),
+    resetAt: bucket.resetAt,
   }
 }
 
-module.exports = { consume }
+function consumeWindow (key, limit, windowMs) {
+  return hit(key, limit, windowMs)
+}
+
+function localDayKey (date) {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+function consumeDaily (key, limit) {
+  const now = new Date()
+  const end = new Date(now)
+  end.setHours(24, 0, 0, 0)
+  return hit(`daily:${key}|${localDayKey(now)}`, limit, end.getTime() - now.getTime())
+}
+
+// 兼容旧调用
+const consume = consumeDaily
+
+module.exports = { consume, consumeWindow, consumeDaily }

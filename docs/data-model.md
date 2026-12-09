@@ -54,7 +54,7 @@ MySQL 默认分词器把整句中文当一个 token，`FULLTEXT` 等于没用。
 |---|---|---|
 | `tools.pricing_type` | `free` / `freemium` / `paid` / `trial` | 免费 / 免费+付费 / 付费 / 仅试用 |
 | `tools.status` | `draft` / `pending` / `published` / `offline` | 草稿 / 待审 / 已发布 / 已下线 |
-| `users.role` | `user` / `admin` | 用户 / 管理员 |
+| `users.role` | `user` / `admin` | 用户 / 管理员；`admin` 只能由服务器端 `db:init` 或 `admin:create` 写入，公开注册不产生管理员 |
 | `reviews.status` | `pending` / `published` / `rejected` | 待审 / 已展示 / 已拒绝 |
 | `tool_clicks.source` | `list` / `detail` / `collection` / `rank` | 用于区分哪个位置带来的点击 |
 

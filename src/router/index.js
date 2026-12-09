@@ -15,7 +15,7 @@ const routes = [
     component: () => import('../views/Register.vue'),
   },
 
-  // 工具库
+  // AI 工具
   {
     path: '/ai',
     name: 'AiHome',
@@ -43,12 +43,26 @@ const routes = [
     path: '/ai/agents/new',
     name: 'AiAgentBuilder',
     component: () => import('../views/ai/AgentBuilder.vue'),
-    meta: { requiresAuth: true },
+    meta: { requiresAuth: true, requiresAdmin: true },
   },
   {
     path: '/ai/agents/:slug',
     name: 'AiAgentRun',
     component: () => import('../views/ai/AiAgentRun.vue'),
+  },
+
+  // MCP 服务与个人中心
+  {
+    path: '/ai/mcp',
+    name: 'AiMcp',
+    component: () => import('../views/ai/AiMcp.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/ai/me',
+    name: 'AiMe',
+    component: () => import('../views/ai/AiMe.vue'),
+    meta: { requiresAuth: true },
   },
 
   // 老链接（/home、/projects 等）统一回首页，避免出现空白页
@@ -72,6 +86,19 @@ router.beforeEach((to) => {
   // 需要登录的页面，带上原地址，登录后跳回去
   if (!token && to.meta.requiresAuth) {
     return { path: '/login', query: { redirect: to.fullPath } }
+  }
+
+  // 管理员页面：后端同样会校验，这里只是避免普通用户看到入口
+  if (to.meta.requiresAdmin) {
+    let user = null
+    try {
+      user = JSON.parse(localStorage.getItem('user') || 'null')
+    } catch {
+      user = null
+    }
+    if (!user || user.role !== 'admin') {
+      return { path: '/ai/agents' }
+    }
   }
 
   return true

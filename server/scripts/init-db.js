@@ -9,30 +9,29 @@ const path = require('path')
 const mysql = require('mysql2/promise')
 
 require('../config/loadEnv')()
+const { readDbConfig } = require('../config/db')
+const { ensureAdminFromEnv } = require('./admin-account')
 
 const DB_DIR = path.join(__dirname, '..', 'db')
-const DB_NAME = (process.env.AI_DB_NAME || 'ai_tools').replace(/[^a-zA-Z0-9_]/g, '')
 
 async function main () {
   const reset = process.argv.includes('--reset')
+  const dbConfig = readDbConfig()
+  const DB_NAME = dbConfig.database.replace(/[^a-zA-Z0-9_]/g, '')
 
   if (DB_NAME !== 'ai_tools') {
     console.warn(`⚠️  AI_DB_NAME=${DB_NAME}，但 SQL 文件里写死了 ai_tools，两者请保持一致`)
   }
 
-  const host = process.env.AI_DB_HOST || process.env.DB_HOST || '127.0.0.1'
-  const port = Number(process.env.AI_DB_PORT || process.env.DB_PORT || 3306)
+  const { database, connectionLimit, ...connectionOptions } = dbConfig
 
   const conn = await mysql.createConnection({
-    host,
-    port,
-    user: process.env.AI_DB_USER || process.env.DB_USER || 'root',
-    password: process.env.AI_DB_PASSWORD ?? process.env.DB_PASSWORD ?? '123456',
+    ...connectionOptions,
     charset: 'utf8mb4',
     multipleStatements: true,
   })
 
-  console.log(`🔌 已连接 ${host}:${port}`)
+  console.log(`🔌 已连接 ${dbConfig.host}:${dbConfig.port}`)
 
   if (reset) {
     await conn.query(`DROP DATABASE IF EXISTS \`${DB_NAME}\``)
@@ -74,6 +73,21 @@ async function main () {
     Number(stat.tags) === 32
 
   console.log(okCount ? '✅ 初始化完成，数量符合预期' : '⚠️  数量与种子设计不一致，请检查')
+
+  // 管理员只在这里或 npm run admin:create 中创建，公开注册不会产生管理员
+  if (!only) {
+    const admin = await ensureAdminFromEnv(conn)
+    if (admin.skipped === 'not-configured') {
+      console.log('ℹ️  未配置 ADMIN_*，跳过管理员创建；需要时运行：npm run admin:create -- --email 你的邮箱')
+    } else if (admin.skipped === 'incomplete') {
+      console.log('⚠️  ADMIN_USERNAME / ADMIN_EMAIL / ADMIN_PASSWORD 不完整，已跳过管理员创建')
+    } else if (admin.ok) {
+      console.log(`👤 管理员：${admin.user.username}（${admin.action}）`)
+    } else {
+      console.error(`❌ 管理员创建失败：${admin.error}`)
+      process.exitCode = 1
+    }
+  }
 
   await conn.end()
 }

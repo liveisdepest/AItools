@@ -119,9 +119,30 @@
             </div>
           </section>
 
+          <!-- MCP 服务 -->
+          <section class="ai-form-section">
+            <h2>④ MCP 服务</h2>
+            <p class="ai-form-hint">
+              给智能体绑定外部工具。点「添加 MCP」去选择服务，选完会自动回到这里。
+            </p>
+
+            <div v-if="selectedMcps.length" class="ai-mcp-chips">
+              <span v-for="mcp in selectedMcps" :key="mcp.id" class="ai-mcp-chip">
+                <span class="ai-mcp-chip-icon">{{ mcp.icon }}</span>
+                <span>{{ mcp.name }}</span>
+                <small>{{ mcpTypeLabel(mcp.type) }}</small>
+                <button type="button" aria-label="移除 MCP" @click="removeMcp(mcp.id)">×</button>
+              </span>
+            </div>
+            <p v-else class="ai-mcp-empty">还没有绑定 MCP，可以先跳过。</p>
+
+            <button type="button" class="ai-add-btn" @click="goPickMcp">＋ 添加 MCP</button>
+            <p class="ai-form-hint" style="margin-top: 8px">结构预览阶段：MCP 关联暂未写入数据库。</p>
+          </section>
+
           <!-- 推荐提问 -->
           <section class="ai-form-section">
-            <h2>④ 推荐提问</h2>
+            <h2>⑤ 推荐提问</h2>
             <p class="ai-form-hint">对话页空状态会展示这几条，点一下就发出去。最多 6 条。</p>
 
             <div v-for="(_, index) in form.starterPrompts" :key="index" class="ai-starter-row">
@@ -146,7 +167,7 @@
 
           <!-- 高级 -->
           <section class="ai-form-section">
-            <h2>⑤ 高级</h2>
+            <h2>⑥ 高级</h2>
 
             <label class="ai-field">
               <span>温度：越低越稳定，越高越发散</span>
@@ -165,7 +186,7 @@
           <p v-if="error" class="ai-form-error">{{ error }}</p>
 
           <div class="ai-builder-submit">
-            <router-link to="/ai/agents" class="ai-btn ai-btn--ghost">取消</router-link>
+            <button type="button" class="ai-btn ai-btn--ghost" @click="cancelBuilder">取消</button>
             <button type="submit" class="ai-btn ai-btn--primary" :disabled="saving">
               {{ saving ? '保存中…' : '保存并试跑' }}
             </button>
@@ -183,6 +204,10 @@
             <div v-if="form.capabilities.length" class="ai-agent-caps">
               <span v-if="form.capabilities.includes('file')" class="ai-cap">📄 读文件</span>
               <span v-if="form.capabilities.includes('image')" class="ai-cap">🖼️ 看图片</span>
+            </div>
+
+            <div v-if="selectedMcps.length" class="ai-agent-caps">
+              <span v-for="mcp in selectedMcps" :key="mcp.id" class="ai-cap">🔌 {{ mcp.name }}</span>
             </div>
 
             <div class="ai-agent-foot">
@@ -209,6 +234,12 @@ import { inject, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AiNav from '../../components/ai/AiNav.vue'
 import { createAgentApi } from '../../api/agents.js'
+import {
+  AGENT_DRAFT_KEY,
+  MCP_STORAGE_KEY,
+  demoMcpServers,
+  mcpTypeLabel,
+} from '../../data/mcp.js'
 import '../../assets/ai.css'
 
 const EMOJIS = [
@@ -240,6 +271,7 @@ const showToast = inject('showToast', () => {})
 const saving = ref(false)
 const error = ref('')
 const slugTouched = ref(false)
+const selectedMcps = ref([])
 
 const form = reactive({
   icon: '🤖',
@@ -264,6 +296,63 @@ function slugify (text) {
 
 function syncSlug () {
   if (!slugTouched.value) form.slug = slugify(form.name)
+}
+
+function saveDraft () {
+  sessionStorage.setItem(
+    AGENT_DRAFT_KEY,
+    JSON.stringify({
+      form: {
+        ...form,
+        capabilities: [...form.capabilities],
+        starterPrompts: [...form.starterPrompts],
+      },
+      slugTouched: slugTouched.value,
+    })
+  )
+}
+
+function restoreDraft () {
+  try {
+    const raw = sessionStorage.getItem(AGENT_DRAFT_KEY)
+    if (raw) {
+      const draft = JSON.parse(raw)
+      if (draft?.form) {
+        Object.assign(form, draft.form)
+        form.capabilities = Array.isArray(draft.form.capabilities) ? draft.form.capabilities : []
+        form.starterPrompts = Array.isArray(draft.form.starterPrompts) && draft.form.starterPrompts.length
+          ? draft.form.starterPrompts
+          : ['']
+      }
+      slugTouched.value = Boolean(draft?.slugTouched)
+    }
+
+    const ids = JSON.parse(sessionStorage.getItem(MCP_STORAGE_KEY) || '[]')
+    if (Array.isArray(ids)) {
+      selectedMcps.value = demoMcpServers.filter((mcp) => ids.includes(mcp.id))
+    }
+  } catch {
+    // 草稿损坏就忽略，按新表单处理
+  }
+}
+
+function goPickMcp () {
+  saveDraft()
+  router.push({
+    path: '/ai/mcp',
+    query: { mode: 'picker', returnTo: '/ai/agents/new' },
+  })
+}
+
+function removeMcp (id) {
+  selectedMcps.value = selectedMcps.value.filter((mcp) => mcp.id !== id)
+  sessionStorage.setItem(MCP_STORAGE_KEY, JSON.stringify(selectedMcps.value.map((mcp) => mcp.id)))
+}
+
+function cancelBuilder () {
+  sessionStorage.removeItem(AGENT_DRAFT_KEY)
+  sessionStorage.removeItem(MCP_STORAGE_KEY)
+  router.push('/ai/agents')
 }
 
 function toggleCap (cap) {
@@ -310,10 +399,13 @@ async function save () {
       starterPrompts: form.starterPrompts.map((s) => s.trim()).filter(Boolean),
       temperature: Number(form.temperature),
       isPublished: form.isPublished,
+      mcpServerIds: selectedMcps.value.map((mcp) => mcp.id),
     })
 
     if (res.code !== 200) throw new Error(res.message || '创建失败')
 
+    sessionStorage.removeItem(AGENT_DRAFT_KEY)
+    sessionStorage.removeItem(MCP_STORAGE_KEY)
     showToast('智能体已创建')
     router.push(`/ai/agents/${res.data.agent.slug}`)
   } catch (err) {
@@ -325,5 +417,6 @@ async function save () {
 
 onMounted(() => {
   document.title = '创建智能体 · AI Toolbox'
+  restoreDraft()
 })
 </script>

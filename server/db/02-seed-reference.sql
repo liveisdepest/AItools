@@ -72,6 +72,8 @@ INSERT INTO collections (id, slug, title, subtitle, description, is_published, i
  1, 0, 80);
 
 -- ------------------------------------------------------------
--- 管理员账号：请先在前端注册一个账号，再执行下面这条把它提升为管理员
+-- 管理员账号不在种子 SQL 里创建（密码必须现算 bcrypt 哈希）：
+--   npm run admin:create -- --username admin --email admin@example.com
+-- 或在 .env 配好 ADMIN_USERNAME / ADMIN_EMAIL / ADMIN_PASSWORD 后执行 npm run db:init。
+-- 公开注册接口永远只创建 role=user。
 -- ------------------------------------------------------------
--- UPDATE users SET role = 'admin' WHERE username = '你的用户名';

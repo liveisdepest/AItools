@@ -8,7 +8,7 @@
 
     <main class="ai-shell">
       <section class="ai-page-head">
-        <h1 class="ai-page-title">工具库</h1>
+        <h1 class="ai-page-title">AI 工具</h1>
         <p class="ai-page-sub">
           共 <b>{{ total }}</b> 个工具<template v-if="q">，关键词「{{ q }}」</template>
           <button v-if="hasFilters" class="ai-clear" @click="clearAll">清空筛选</button>
@@ -224,7 +224,7 @@ async function load () {
     loading.value = false
   }
 
-  document.title = q.value ? `${q.value} · 工具库 | AI Toolbox` : '工具库 | AI Toolbox'
+  document.title = q.value ? `${q.value} · AI 工具 | AI Toolbox` : 'AI 工具 | AI Toolbox'
 }
 
 async function loadCategories () {

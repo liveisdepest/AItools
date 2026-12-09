@@ -16,7 +16,7 @@
           登录你的<br />
           <span class="auth-grad">智能体工作台</span>
         </h1>
-        <p class="auth-desc">工具库、智能体、调用额度 —— 一个账号全部打通。</p>
+        <p class="auth-desc">AI 工具、智能体、调用额度 —— 一个账号全部打通。</p>
       </div>
 
       <div class="auth-cat">

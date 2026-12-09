@@ -9,7 +9,7 @@
             <h1 class="ai-page-title">智能体</h1>
             <p class="ai-page-sub">挑一个，把任务直接丢给它。每个都预设了角色和工作方式，不用自己写提示词。</p>
           </div>
-          <router-link to="/ai/agents/new" class="ai-btn ai-btn--primary ai-btn--sm">
+          <router-link v-if="isAdmin" to="/ai/agents/new" class="ai-btn ai-btn--primary ai-btn--sm">
             ＋ 创建智能体
           </router-link>
         </div>
@@ -71,6 +71,7 @@ const agents = ref([])
 const llm = ref(null)
 const loading = ref(true)
 const error = ref('')
+const isAdmin = ref(false)
 
 async function load () {
   loading.value = true
@@ -89,6 +90,12 @@ async function load () {
 
 onMounted(() => {
   document.title = '智能体 · AI Toolbox'
+  try {
+    const user = JSON.parse(localStorage.getItem('user') || 'null')
+    isAdmin.value = user?.role === 'admin'
+  } catch {
+    isAdmin.value = false
+  }
   load()
 })
 </script>

@@ -89,8 +89,6 @@
           {{ loading ? '创建中…' : '创建账号' }}
         </button>
 
-        <p class="auth-hint">第一个注册的账号会自动成为管理员。</p>
-
         <p class="auth-switch">
           已有账号？
           <router-link :to="{ path: '/login', query: route.query }">去登录</router-link>

@@ -8,7 +8,7 @@
 
     <main class="ai-shell ai-detail">
       <div class="ai-crumb">
-        <router-link to="/ai/tools">工具库</router-link>
+        <router-link to="/ai/tools">AI 工具</router-link>
         <span>/</span>
         <template v-if="tool">
           <router-link :to="{ path: '/ai/tools', query: { category: tool.categorySlug } }">
@@ -26,7 +26,7 @@
         <h3>没有找到这个工具</h3>
         <p>可能已经下线，或者链接里的 slug 写错了。</p>
         <router-link to="/ai/tools" class="ai-btn ai-btn--ghost" style="margin-top: 14px">
-          返回工具库
+          返回 AI 工具
         </router-link>
       </div>
 

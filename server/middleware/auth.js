@@ -7,11 +7,10 @@
  *   requireAdmin —— 还要求 role = admin
  */
 const jwt = require('jsonwebtoken')
-
-const DEV_SECRET = 'dev-only-secret-change-me'
+const { jwtSecret } = require('../config/security')
 
 function secret () {
-  return process.env.JWT_SECRET || DEV_SECRET
+  return jwtSecret()
 }
 
 function readPayload (req) {

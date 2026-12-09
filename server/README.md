@@ -34,7 +34,43 @@ npm run db:init           # 建库 + 建表 + 灌 60 条种子数据
 npm run dev               # 默认 http://localhost:8080
 ```
 
-前端 `vite.config.js` 已经把 `/api` 代理到 8080，直接 `npm run dev` 起前端即可联调。
+后端 `server/` 的启动方式见下；前端 `vite.config.js` 已经把 `/api` 代理到 8080，直接 `npm run dev` 起前端即可联调。
+
+## 生产环境安全配置
+
+以下变量在 `NODE_ENV=production` 时是硬性要求，缺失或不合规会直接拒绝启动：
+
+| 变量 | 要求 |
+|---|---|
+| `JWT_SECRET` | 至少 32 位随机字符串，不能使用开发默认值 |
+| `CORS_ORIGIN` | 前端域名，多个用逗号分隔，不能用 `*` |
+| `AI_DB_USER` / `AI_DB_PASSWORD` | 必填，代码不再回落到 root / 123456；生产环境会直接拒绝 root 账号和 123456 密码 |
+| `TRUST_PROXY` | 部署在 Nginx / Cloudflare 后面时设为 `1`，限流才能拿到真实 IP |
+
+另外：
+
+- 登录：同一 IP + 账号 15 分钟内最多 10 次尝试，同一 IP 总计 50 次；
+- 注册：同一 IP 每小时最多 5 次；
+- 智能体运行：保留每日额度，同时限制登录用户 10 次/分钟、匿名 5 次/分钟；
+- 文件上传：每个登录用户每小时最多 30 次；
+- 智能体创建仅限管理员，上传文件按 `user_id` 绑定所有权；
+- 上传内容按 magic bytes 识别，图片只允许 png/jpg/gif/webp，文本必须是合法 UTF-8 且不含 NUL。
+
+## 管理员账号
+
+公开注册**永远只创建普通用户**，不存在“第一个注册的人自动成为管理员”。
+
+管理员只能通过服务器本机的两个入口创建：
+
+1. 数据库初始化时创建：在 `.env` 配置 `ADMIN_USERNAME` / `ADMIN_EMAIL` / `ADMIN_PASSWORD`（至少 8 位），再执行 `npm run db:init`。
+2. 随时创建或重置：
+
+```bash
+npm run admin:create -- --username admin --email admin@example.com
+npm run admin:create -- --username admin --email admin@example.com --reset-password
+```
+
+命令不会注册任何 HTTP 路由，公网无法调用；把已有普通用户提升为管理员必须显式加 `--promote`。不传密码时会生成随机密码并只打印一次，也可以用 `ADMIN_PASSWORD` 环境变量传入；先加 `--dry-run` 可以只检查不写库。
 
 ## 接口
 

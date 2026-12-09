@@ -44,20 +44,18 @@ exports.register = asyncHandler(async (req, res) => {
   )
   if (duplicate.length > 0) return fail(res, 409, '用户名或邮箱已被注册')
 
-  // 第一个注册的用户自动成为管理员
-  const [[countRow]] = await pool.query('SELECT COUNT(*) AS total FROM users')
-  const role = Number(countRow.total) === 0 ? 'admin' : 'user'
-
+  // 公开注册永远只创建普通用户。管理员只能由服务器端的
+  // npm run admin:create 或 db:init 的 ADMIN_* 配置创建，避免"先注册先得管理员"。
   const passwordHash = await bcrypt.hash(password, 10)
   const [result] = await pool.query(
     `INSERT INTO users (username, email, password_hash, role, last_login_at)
-     VALUES (?, ?, ?, ?, NOW())`,
-    [username, email, passwordHash, role]
+     VALUES (?, ?, ?, 'user', NOW())`,
+    [username, email, passwordHash]
   )
 
-  const user = { id: result.insertId, username, email, role }
+  const user = { id: result.insertId, username, email, role: 'user' }
 
-  return ok(res, { token: signToken(user), user: publicUser(user) }, role === 'admin' ? '注册成功，你已成为管理员' : '注册成功')
+  return ok(res, { token: signToken(user), user: publicUser(user) }, '注册成功')
 })
 
 // POST /api/auth/login
